@@ -159,7 +159,6 @@ export default class AdminUserController {
         randomName
       )
       /**Créer admin */
-      console.log("Password reçu :", data.password);
       const newAdmin = await UserModel.create(
         {
           username,
