@@ -6,9 +6,6 @@ import apiHelpers from '../helpers/apiHelpers'
 import { AdminAuthLoginValidation } from '../validations/admin/AdminAuthLoginValidation'
 import { AuthAdminController } from '../controllers/admin/AuthAdminController'
 
-import AccountAdminAppController from '../controllers/admin/AccountAdminAppController'
-import { AdminAccountRegisterValidation } from '../validations/admin/AdminAccountRegisterValidation'
-
 import { UserAdminValidation } from '../validations/admin/UserAdminValidation'
 import AdminUserController from '../controllers/admin/AdminUserController'
 
@@ -26,7 +23,6 @@ const CAP = CheckAdminPermission.allow
 
 // ================= AUTH =================
 router.post('/auth/login', AdminAuthLoginValidation, AuthAdminController.loginWithEmail)
-router.post('/accounts/create/admin', AdminAccountRegisterValidation, AccountAdminAppController.createAdmin)
 
 // ================= ADMIN USERS =================
 router.get('/app/user/administrator/all/roles', CAP([AdminPermission.ADMINS]), AdminRolePermissionAdminAppController.rolesListe)
