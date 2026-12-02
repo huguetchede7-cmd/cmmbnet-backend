@@ -86,3 +86,4 @@ dist/
 .idea/
 .vscode/
 *.sublime-workspace
+sauvegarde.sql
