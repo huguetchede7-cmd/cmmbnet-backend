@@ -135,6 +135,7 @@ export default class AdminUserController {
           'path',
           errors.array() as []
         )
+        await transaction.rollback()
         res.status(400).json(responseJson)
         return
       }
@@ -227,6 +228,7 @@ export default class AdminUserController {
           'path',
           errors.array() as []
         )
+        await transaction.rollback()
         res.status(400).json(responseJson)
         return
       }
