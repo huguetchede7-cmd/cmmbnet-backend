@@ -73,7 +73,7 @@ router.get('/app/retraits', CAP(CAISSE), RetraitController.list)
 router.post('/app/retraits', CAP(CAISSE), RetraitController.create)
 router.get('/app/retraits/compte/:compte_id', CAP(CAISSE), RetraitController.getByCompte)
 // ================= DASHBOARD =================
-router.get('/app/dashboard/stats', async (req, res) => {
+router.get('/app/dashboard/stats', CAP(CAISSE), async (req, res) => {
   const responseJson = { ...apiHelpers.DEFAULT_RESPONSE_JSON }
 
   try {
@@ -93,7 +93,7 @@ router.get('/app/dashboard/stats', async (req, res) => {
     })
 
     const slugs = userRoles.map((r: any) => r.get({ plain: true }).role?.slug).filter(Boolean)
-    const isAdmin = slugs.includes('admin') || slugs.length === 0
+    const isAdmin = slugs.includes('admin') || authUserId === 1
     const isCashier = slugs.includes('cashier') && !isAdmin
 
     const baseWhere = isCashier ? { created_by: authUserId } : {}
@@ -152,7 +152,7 @@ router.get('/app/dashboard/stats', async (req, res) => {
 })
 
 // ================= TRANSACTIONS =================
-router.get("/app/transactions", async (req, res) => {
+router.get("/app/transactions", CAP(CAISSE), async (req, res) => {
   const responseJson = { ...apiHelpers.DEFAULT_RESPONSE_JSON };
 
   try {
