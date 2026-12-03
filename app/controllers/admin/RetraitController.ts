@@ -5,6 +5,8 @@ import CompteModel from '../../../models/CompteModel'
 import ClientModel from '../../../models/ClientModel'
 import { LogHelpers } from '../../helpers/LogHelpers'
 import { Sanitizer } from '../../helpers/sanitizer'
+import { Transaction } from 'sequelize'
+import sequelizeDB from '../../../config/db'
 
 export default class RetraitController {
 
@@ -66,84 +68,95 @@ export default class RetraitController {
         }
     }
 
-    static async create(req: Request, res: Response): Promise<void> {
+        static async create(req: Request, res: Response): Promise<void> {
         const responseJson = { ...apiHelpers.DEFAULT_RESPONSE_JSON }
+        let transaction: Transaction | undefined
         try {
             const data = req.body
             const nowDate = Sanitizer.getTimeByTimezone()
 
-         const compte = await CompteModel.findOne({ where: { id: data.compte_id } })
-if (!compte) throw new Error('__messageFormatted__Compte introuvable')
-
-// Vérifier le statut du compte
-if (compte.getDataValue('status') !== 'active') {
-    throw new Error('__messageFormatted__Ce compte est inactif ou bloqué. Aucune opération n\'est possible.')
-}
-
-// Vérifier le statut du membre
-const clientCheck = await ClientModel.findOne({ where: { id: data.client_id } })
-if (!clientCheck) throw new Error('__messageFormatted__Membre introuvable')
-if (clientCheck.getDataValue('status') !== 'active') {
-    throw new Error('__messageFormatted__Ce membre est inactif ou bloqué. Aucune opération n\'est possible.')
-}
-
-const typeCompte = compte.getDataValue('type_compte')
-const dateEcheance = compte.getDataValue('date_echeance')
-
-if (typeCompte === 'epargne_terme') {
-    if (!dateEcheance) {
-        throw new Error("__messageFormatted__Ce compte à terme ne peut pas faire l'objet d'un retrait : aucune date d'échéance définie")
-    }
-    const today = new Date()
-    const echeance = new Date(dateEcheance)
-    if (today < echeance) {
-        const dateFormatee = echeance.toLocaleDateString('fr-FR')
-        throw new Error(`__messageFormatted__Ce compte à terme est bloqué jusqu'au ${dateFormatee}. Aucun retrait n'est possible avant cette date`)
-    }
-}
-
-const soldeActuel = Number(compte.getDataValue('solde'))
-            const soldeInitial = Number(compte.getDataValue('solde_initial'))
+            // 1. Montant valide
             const montant = Number(data.montant)
-
-            if (montant <= 0) {
-                throw new Error('__messageFormatted__Le montant doit être supérieur à 0')
+            if (!Number.isFinite(montant) || montant <= 0) {
+                throw new Error('__messageFormatted__Le montant doit être un nombre supérieur à 0')
             }
 
+            // 2. Membre actif
+            const clientCheck = await ClientModel.findOne({ where: { id: data.client_id } })
+            if (!clientCheck) throw new Error('__messageFormatted__Membre introuvable')
+            if (clientCheck.getDataValue('status') !== 'active') {
+                throw new Error("__messageFormatted__Ce membre est inactif ou bloqué. Aucune opération n'est possible.")
+            }
+
+            // 3. Numéro de transaction (avant d'ouvrir la transaction)
+            const numeroTransaction = await Sanitizer.uniqueData(RetraitModel, 'numero_transaction', Sanitizer.generateNum(8, 'RET'))
+            const authUserId = Number(req.headers['auth_user']) || null
+
+            // 4. Transaction + verrou sur le compte
+            transaction = await sequelizeDB.transaction()
+            const compte = await CompteModel.findOne({
+                where: { id: data.compte_id },
+                transaction,
+                lock: transaction.LOCK.UPDATE,
+            })
+            if (!compte) throw new Error('__messageFormatted__Compte introuvable')
+            if (compte.getDataValue('status') !== 'active') {
+                throw new Error("__messageFormatted__Ce compte est inactif ou bloqué. Aucune opération n'est possible.")
+            }
+            if (Number(compte.getDataValue('client_id')) !== Number(data.client_id)) {
+                throw new Error("__messageFormatted__Ce compte n'appartient pas à ce membre")
+            }
+
+            // 5. Compte à terme
+            const typeCompte = compte.getDataValue('type_compte')
+            const dateEcheance = compte.getDataValue('date_echeance')
+            if (typeCompte === 'epargne_terme') {
+                if (!dateEcheance) {
+                    throw new Error("__messageFormatted__Ce compte à terme ne peut pas faire l'objet d'un retrait : aucune date d'échéance définie")
+                }
+                const echeance = new Date(dateEcheance)
+                if (new Date() < echeance) {
+                    const dateFormatee = echeance.toLocaleDateString('fr-FR')
+                    throw new Error(`__messageFormatted__Ce compte à terme est bloqué jusqu'au ${dateFormatee}. Aucun retrait n'est possible avant cette date`)
+                }
+            }
+
+            // 6. Solde (lu APRÈS le verrou, donc fiable)
+            const soldeActuel = Number(compte.getDataValue('solde'))
+            const soldeInitial = Number(compte.getDataValue('solde_initial'))
             if (soldeActuel < montant) {
                 throw new Error('__messageFormatted__Solde insuffisant pour effectuer ce retrait')
             }
-
             if ((soldeActuel - montant) < soldeInitial) {
                 throw new Error(`__messageFormatted__Le solde minimum de ${soldeInitial.toLocaleString()} FCFA (solde d'ouverture) doit être conservé et ne peut pas être retiré`)
             }
 
-           const numeroTransaction = await Sanitizer.uniqueData(RetraitModel, 'numero_transaction', Sanitizer.generateNum(8, 'RET'))
-const authUserId = Number(req.headers['auth_user']) || null
+            const retrait = await RetraitModel.create({
+                compte_id: data.compte_id,
+                client_id: data.client_id,
+                numero_transaction: numeroTransaction,
+                montant,
+                date_retrait: data.date_retrait || nowDate,
+                mode_paiement: data.mode_paiement || null,
+                motif: data.motif || null,
+                observation: data.observation || null,
+                status: 'success',
+                created_by: authUserId,
+                created_at: nowDate,
+                updated_at: nowDate,
+            }, { transaction })
 
-const retrait = await RetraitModel.create({
-    compte_id: data.compte_id,
-    client_id: data.client_id,
-    numero_transaction: numeroTransaction,
-    montant: data.montant,
-    date_retrait: data.date_retrait || nowDate,
-    mode_paiement: data.mode_paiement || null,
-    motif: data.motif || null,
-    observation: data.observation || null,
-    status: 'success',
-    created_by: authUserId,
-    created_at: nowDate,
-    updated_at: nowDate,
-})
+            await compte.decrement({ solde: montant }, { transaction })
+            await compte.update({ updated_at: nowDate }, { transaction })
 
-            const nouveauSolde = soldeActuel - montant
-            await compte.update({ solde: nouveauSolde, updated_at: nowDate })
+            await transaction.commit()
 
             responseJson.statut = true
             responseJson.message = 'Retrait enregistré avec succès'
             responseJson.data = retrait.get()
             res.status(201).json(responseJson)
         } catch (error) {
+            if (transaction) await transaction.rollback().catch(() => {})
             LogHelpers?.showException?.(error as Error)
             res.status(400).json(apiHelpers.bindError(error as Error))
         }
