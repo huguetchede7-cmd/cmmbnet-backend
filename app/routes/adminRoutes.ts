@@ -21,6 +21,10 @@ import RetraitController from '../controllers/admin/RetraitController'
 const router = express.Router()
 const CAP = CheckAdminPermission.allow
 
+const ADMIN = ['admin']
+const GESTION = ['admin', 'savings_officer']
+const CAISSE = ['admin', 'savings_officer', 'cashier']
+
 // ================= AUTH =================
 router.post('/auth/login', AdminAuthLoginValidation, AuthAdminController.loginWithEmail)
 
@@ -45,30 +49,29 @@ router.put('/app/user/administrator/:id',
 
 router.delete('/app/user/administrator/:id', CAP([AdminPermission.ADMINS]), AdminUserController.deleteAdmin)
 
-// ================= CLIENTS =================
-router.get('/app/clients', ClientController.list)
-router.post('/app/clients', ClientController.create)
-router.get('/app/clients/:id', ClientController.show)
-router.put('/app/clients/:id', ClientController.update)
-router.delete('/app/clients/:id', ClientController.destroy)
+// ================= CLIENTS (membres) =================
+router.get('/app/clients', CAP(GESTION), ClientController.list)
+router.post('/app/clients', CAP(GESTION), ClientController.create)
+router.get('/app/clients/:id', CAP(GESTION), ClientController.show)
+router.put('/app/clients/:id', CAP(GESTION), ClientController.update)
+router.delete('/app/clients/:id', CAP(ADMIN), ClientController.destroy)
 
 // ================= COMPTES =================
-router.get('/app/comptes', CompteController.list)
-router.post('/app/comptes', CompteController.create)
-router.get('/app/comptes/client/:client_id', CompteController.getByClient)
-router.get('/app/comptes/:id', CompteController.show)
-router.delete('/app/comptes/:id', CompteController.destroy)
+router.get('/app/comptes', CAP(CAISSE), CompteController.list)
+router.post('/app/comptes', CAP(GESTION), CompteController.create)
+router.get('/app/comptes/client/:client_id', CAP(GESTION), CompteController.getByClient)
+router.get('/app/comptes/:id', CAP(CAISSE), CompteController.show)
+router.delete('/app/comptes/:id', CAP(ADMIN), CompteController.destroy)
 
 // ================= DEPOTS =================
-router.get('/app/depots', DepotController.list)
-router.post('/app/depots', DepotController.create)
-router.get('/app/depots/compte/:compte_id', DepotController.getByCompte)
+router.get('/app/depots', CAP(CAISSE), DepotController.list)
+router.post('/app/depots', CAP(CAISSE), DepotController.create)
+router.get('/app/depots/compte/:compte_id', CAP(CAISSE), DepotController.getByCompte)
 
 // ================= RETRAITS =================
-router.get('/app/retraits', RetraitController.list)
-router.post('/app/retraits', RetraitController.create)
-router.get('/app/retraits/compte/:compte_id', RetraitController.getByCompte)
-
+router.get('/app/retraits', CAP(CAISSE), RetraitController.list)
+router.post('/app/retraits', CAP(CAISSE), RetraitController.create)
+router.get('/app/retraits/compte/:compte_id', CAP(CAISSE), RetraitController.getByCompte)
 // ================= DASHBOARD =================
 router.get('/app/dashboard/stats', async (req, res) => {
   const responseJson = { ...apiHelpers.DEFAULT_RESPONSE_JSON }
