@@ -54,7 +54,10 @@ app.use(express.urlencoded({ extended: true })) // Permet de parser les données
 app.use(express.json())
 
 // Prevnt cors error problem
-app.use(cors())
+const allowedOrigins = (process.env.CORS_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean)
+app.use(cors({
+  origin: (origin, callback) => callback(null, origin === undefined || allowedOrigins.length === 0 || allowedOrigins.includes(origin)),
+}))
 
 // Use morgan in development mode
 if (process.env.NODE_ENV === 'DEV') {

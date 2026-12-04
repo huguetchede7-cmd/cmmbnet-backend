@@ -3,6 +3,7 @@ import apiHelpers from '../helpers/apiHelpers';
 import { ACCOUNT_TYPES } from '../../models/AccountTypeModel';
 import UserModel from '../../models/UserModel';
 import Messengers from '../helpers/messengers';
+import { JWTHelper } from '../helpers/jwtHelpers';
 
 export class CheckAuthAdminMiddleware {
     static process: RequestHandler = async (req, res, next) => {
@@ -13,6 +14,14 @@ export class CheckAuthAdminMiddleware {
             responseJson.error_code = "1000";
             responseJson.message = "Votre session a expiré. Veuillez vous reconnecter.";
             res.status(401).json(responseJson); // Ne pas retourner, continuer sans valeur
+            return;
+        }
+
+        const decoded = JWTHelper.decodeToken(token);
+        if (!decoded.statut) {
+            responseJson.error_code = "1000";
+            responseJson.message = "Votre session a expiré. Veuillez vous reconnecter.";
+            res.status(401).json(responseJson);
             return;
         }
 
