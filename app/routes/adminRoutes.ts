@@ -5,6 +5,7 @@ import apiHelpers from '../helpers/apiHelpers'
 
 import { AdminAuthLoginValidation } from '../validations/admin/AdminAuthLoginValidation'
 import { AuthAdminController } from '../controllers/admin/AuthAdminController'
+import ChangePasswordController, { ChangePasswordValidation } from '../controllers/admin/ChangePasswordController'
 
 import { UserAdminValidation } from '../validations/admin/UserAdminValidation'
 import AdminUserController from '../controllers/admin/AdminUserController'
@@ -246,5 +247,6 @@ router.get("/app/transactions", CAP(CAISSE), async (req, res) => {
 
 // ================= LOGOUT =================
 router.post('/app/auth/logout', AuthAdminController.logout)
+router.put('/app/auth/password', ChangePasswordValidation, ChangePasswordController.change)
 
 export default router
